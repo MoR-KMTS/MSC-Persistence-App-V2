@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MSC Persistence</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #ffffff; --ink: #0f172a; --muted: #64748b;
+      --line: #e2e8f0; --brand: #0d9488; --brand-d: #0f766e;
+      --ok-bg: #ecfdf5; --ok-ink: #065f46; --ok-line: #a7f3d0;
+      --err-bg: #fef2f2; --err-ink: #991b1b; --err-line: #fecaca;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--ink); background: #f1f5f9;
+    }
+    header {
+      background: var(--bg); color: #e2e8f0; padding: 20px 24px;
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+    header p { margin: 4px 0 0; color: #94a3b8; font-size: 13px; }
+    .wrap { max-width: 1080px; margin: 24px auto; padding: 0 16px; display: grid; gap: 20px; }
+    @media (min-width: 880px) { .wrap { grid-template-columns: 1.3fr 1fr; } .span2 { grid-column: 1 / -1; } }
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+      padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    .panel h2 { margin: 0 0 4px; font-size: 15px; }
+    .panel .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .pill {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px;
+      background: #f1f5f9; color: #334155; border: 1px solid var(--line); margin-right: 6px;
+    }
+    .pill.brand { background: #ccfbf1; color: var(--brand-d); border-color: #99f6e4; }
+    .stage { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+    .stage h3 { margin: 0 0 8px; font-size: 14px; }
+    .gate {
+      display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center;
+      padding: 7px 0; border-top: 1px dashed var(--line); font-size: 13px;
+    }
+    .gate code { color: var(--brand-d); font-weight: 600; }
+    .gate .crit { color: var(--muted); }
+    .prim { font-size: 11px; padding: 1px 7px; border-radius: 6px; background: #eef2ff; color: #3730a3; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .classA { font-weight: 700; color: var(--brand-d); }
+    form { display: grid; gap: 12px; }
+    label { font-size: 13px; font-weight: 600; display: block; margin-bottom: 4px; }
+    select, textarea, input {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
+      font: inherit; background: #fff;
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    button {
+      background: var(--brand); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px;
+      font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--brand-d); }
+    .msg { border-radius: 8px; padding: 10px 12px; font-size: 13px; display: none; }
+    .msg.show { display: block; }
+    .msg.ok { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid var(--ok-line); }
+    .msg.err { background: var(--err-bg); color: var(--err-ink); border: 1px solid var(--err-line); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .muted { color: var(--muted); }
+    .empty { color: var(--muted); font-style: italic; padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MSC — Maintaining Snags Class A Guide List</h1>
+    <p>Persistence demo · workflow structure, candidate pool, and CTL snag intake</p>
+  </header>
+
+  <div class="wrap">
+    <!-- Workflow structure -->
+    <section class="panel" id="workflowPanel">
+      <h2>Workflow structure</h2>
+      <p class="sub">Seeded singleton — <code>GET /workflows/MSC</code></p>
+      <div id="workflowMeta"></div>
+      <div id="stages"></div>
+    </section>
+
+    <!-- Nominate a snag -->
+    <section class="panel">
+      <h2>Nominate a snag</h2>
+      <p class="sub">First gate <code>MSC-G01</code> — CTL only, Class A only, no duplicates</p>
+      <form id="snagForm">
+        <div class="row">
+          <div>
+            <label for="role">Acting role</label>
+            <select id="role">
+              <option value="CTL">CTL — CSD Team Leader</option>
+              <option value="POW-4">POW-4 — Process Owner</option>
+              <option value="DCM">DCM — Divisional Committee Members</option>
+              <option value="DMA">DMA — CSD Division Manager</option>
+              <option value="System (DCS)">System (DCS)</option>
+            </select>
+            <div class="hint">Only CTL may nominate.</div>
+          </div>
+          <div>
+            <label for="class">Snag class</label>
+            <select id="class">
+              <option value="">— not selected —</option>
+              <option value="A">A — prevents energization</option>
+              <option value="B">B — conditional energization</option>
+            </select>
+            <div class="hint">MSC only accepts Class A.</div>
+          </div>
+        </div>
+        <div>
+          <label for="description">Description</label>
+          <textarea id="description" placeholder="Describe the snag…"></textarea>
+        </div>
+        <button type="submit">Submit nomination</button>
+        <div class="msg" id="formMsg"></div>
+      </form>
+    </section>
+
+    <!-- Candidate pool -->
+    <section class="panel span2">
+      <h2>Snag candidate pool</h2>
+      <p class="sub">Identified snags — <code>GET /workflows/MSC/snags</code> (also the duplicate-check list)</p>
+      <table>
+        <thead><tr><th>Class</th><th>Description</th><th>Status</th></tr></thead>
+        <tbody id="snagRows"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const CODE = "MSC";
+    const $ = (id) => document.getElementById(id);
+
+    async function loadWorkflow() {
+      const res = await fetch(`/workflows/${CODE}`);
+      if (!res.ok) { $("workflowMeta").innerHTML = `<p class="empty">Workflow not found.</p>`; return; }
+      const w = await res.json();
+      $("workflowMeta").innerHTML =
+        `<p><span class="pill brand">${w.code} v${w.version}</span>` +
+        `<span class="pill">${w.isActive ? "Active" : "Inactive"}</span></p>` +
+        `<p class="muted">${w.name}</p>` +
+        `<p>Current: <strong>Stage ${w.currentStageNumber} — ${w.currentStageName}</strong> · ` +
+        `gate <code>${w.currentGateCode}</code> (${w.currentGateName})</p>`;
+      $("stages").innerHTML = w.stages.map(s => `
+        <div class="stage">
+          <h3>Stage ${s.number} — ${s.name}</h3>
+          ${s.gates.map(g => `
+            <div class="gate">
+              <code>${g.code}</code>
+              <div><strong>${g.name}</strong><div class="crit">${g.exitCriteria}</div></div>
+              <div><span class="prim">${g.primitive}</span> · ${g.approverCount} appr.</div>
+            </div>`).join("")}
+        </div>`).join("");
+    }
+
+    async function loadSnags() {
+      const res = await fetch(`/workflows/${CODE}/snags`);
+      const rows = $("snagRows");
+      if (!res.ok) { rows.innerHTML = `<tr><td colspan="3" class="empty">Could not load snags.</td></tr>`; return; }
+      const snags = await res.json();
+      rows.innerHTML = snags.length
+        ? snags.map(s => `<tr><td class="classA">${s.class}</td><td>${escapeHtml(s.description)}</td><td>${s.status}</td></tr>`).join("")
+        : `<tr><td colspan="3" class="empty">No snags identified yet.</td></tr>`;
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function showMsg(ok, text) {
+      const m = $("formMsg");
+      m.textContent = text;
+      m.className = "msg show " + (ok ? "ok" : "err");
+    }
+
+    $("snagForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = { actingRoleCode: $("role").value, description: $("description").value };
+      const cls = $("class").value;
+      if (cls) body.class = cls;          // omit when not selected → server prompts for it
+
+      const res = await fetch(`/workflows/${CODE}/snags`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        showMsg(true, `Accepted — Class ${data.class} snag "${data.description}" (${data.status}).`);
+        $("description").value = "";
+        $("class").value = "";
+        await loadSnags();
+      } else {
+        showMsg(false, `[${res.status} ${data.error ?? "Error"}] ${data.message ?? "Request failed."}`);
+      }
+    });
+
+    loadWorkflow();
+    loadSnags();
+  </script>
+</body>
+</html>
